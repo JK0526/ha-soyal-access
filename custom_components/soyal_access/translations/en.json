@@ -68,8 +68,10 @@
     "error": {
       "invalid_host": "Enter a valid IP or hostname.",
       "invalid_node_id": "Enter an integer node ID from 1 to 254.",
-      "invalid_backup": "This is not a valid backup, or its station differs from the one entered.",
-      "restore_failed": "The backup could not be written. Check the free space and try again."
+      "invalid_backup": "This is not a backup made by this integration, or it is damaged. Choose the downloaded .zip file again.",
+      "restore_failed": "The backup could not be written. Check the free space and try again.",
+      "backup_station": "The backup is from station {station}. Enter {station} or leave this empty, then choose the backup file again.",
+      "backup_missing": "The uploaded file is no longer available. Choose the backup file again."
     },
     "abort": {
       "already_configured": "This gateway is already configured.",

@@ -1,6 +1,7 @@
 """Validate gateway settings without opening a socket."""
 
 import ipaddress
+import logging
 import re
 import sqlite3
 from pathlib import Path
@@ -37,11 +38,13 @@ from .history_files import (
     FOLDER,
     SUFFIX,
     InvalidBackup,
+    WrongStation,
     find_unused,
     restore_backup,
 )
 from .scan import scan_stations
 
+_LOGGER = logging.getLogger(__name__)
 COMMON_STATIONS = range(1, 17)
 ALL_STATIONS = range(MIN_NODE_ID, MAX_NODE_ID + 1)
 
@@ -265,6 +268,7 @@ class SoyalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def _configure(self, step, defaults, user_input):
         errors = {}
+        placeholders = {}
         if user_input is not None:
             user_input = dict(user_input)
             backup = user_input.pop("restore", {}).get("backup")
@@ -299,8 +303,17 @@ class SoyalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                             return await self._restore(
                                 backup, None if search else data["node_id"]
                             )
-                        except (InvalidBackup, ValueError):
+                        except WrongStation as err:
+                            errors["node_id"] = "backup_station"
+                            placeholders["station"] = str(err.station)
+                        except InvalidBackup as err:
+                            _LOGGER.warning(
+                                "SOYAL backup rejected: %r", err.__cause__ or err
+                            )
                             errors["base"] = "invalid_backup"
+                        except ValueError:
+                            # HA no longer has the upload, such as after a restart.
+                            errors["base"] = "backup_missing"
                         except OSError:
                             errors["base"] = "restore_failed"
                     elif search:
@@ -339,6 +352,7 @@ class SoyalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             step_id=step,
             data_schema=schema(defaults | (user_input or {}), search=step == "user"),
             errors=errors,
+            description_placeholders=placeholders,
         )
 
 

@@ -39,6 +39,26 @@ class InvalidBackup(ValueError):
     """The uploaded file is not a backup made by this integration."""
 
 
+class WrongStation(ValueError):
+    """The backup belongs to another station than the one entered."""
+
+    def __init__(self, station: int):
+        super().__init__(station)
+        self.station = station
+
+
+def _backup_prefix(file: zipfile.ZipFile) -> str:
+    """Find the backup, also when macOS zipped the unpacked folder again."""
+    found = [
+        name.removesuffix(MANIFEST)
+        for name in file.namelist()
+        if name.rpartition("/")[2] == MANIFEST and not name.startswith("__MACOSX/")
+    ]
+    if len(found) != 1:
+        raise InvalidBackup
+    return found[0]
+
+
 def _open_existing(path: Path) -> sqlite3.Connection:
     """Open without ever creating a file. Also finishes an interrupted write."""
     return sqlite3.connect(f"{path.resolve().as_uri()}?mode=rw", uri=True)
@@ -164,20 +184,23 @@ def restore_backup(
             zipfile.ZipFile(archive) as file,
             tempfile.TemporaryDirectory() as temp,
         ):
+            prefix = _backup_prefix(file)
             if (
-                file.getinfo(MANIFEST).file_size > MAX_MANIFEST_SIZE
-                or file.getinfo(DATABASE).file_size > MAX_DATABASE_SIZE
+                file.getinfo(prefix + MANIFEST).file_size > MAX_MANIFEST_SIZE
+                or file.getinfo(prefix + DATABASE).file_size > MAX_DATABASE_SIZE
             ):
                 raise InvalidBackup
-            manifest = json.loads(file.read(MANIFEST))
+            manifest = json.loads(file.read(prefix + MANIFEST))
             if manifest["format"] != BACKUP_FORMAT:
                 raise InvalidBackup
             station = manifest["node_id"]
             if type(station) is not int or not MIN_NODE_ID <= station <= MAX_NODE_ID:
                 raise InvalidBackup
             if node_id not in (None, station):
-                raise InvalidBackup
-            uploaded = Path(file.extract(DATABASE, temp))
+                raise WrongStation(station)
+            uploaded = Path(temp) / DATABASE
+            with file.open(prefix + DATABASE) as packed, uploaded.open("wb") as copy:
+                shutil.copyfileobj(packed, copy)
             staged = FifoStorage(Path(temp) / "staged.sqlite3")
             staged.initialize()
             with (

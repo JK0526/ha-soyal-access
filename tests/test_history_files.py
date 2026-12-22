@@ -20,6 +20,7 @@ from custom_components.soyal_access.const import DOMAIN
 from custom_components.soyal_access.fifo_storage import FifoStorage
 from custom_components.soyal_access.history_files import (
     InvalidBackup,
+    WrongStation,
     create_backup,
     restore_backup,
 )
@@ -199,12 +200,27 @@ def test_invalid_backups_leave_nothing(tmp_path, backup, change):
 
 
 def test_backup_of_another_station_or_file_type_is_rejected(tmp_path, backup):
-    with pytest.raises(InvalidBackup):
+    with pytest.raises(WrongStation) as err:
         restore_backup(backup[0], tmp_path / "config", "r.sqlite3", 3)
+    assert err.value.station == 2
     other = tmp_path / "other.zip"
     other.write_bytes(b"text")
     with pytest.raises(InvalidBackup):
         restore_backup(other, tmp_path / "config", "r.sqlite3", None)
+
+
+@pytest.mark.parametrize("folder_name", ["", "soyal-access-node02-20261222/"])
+def test_backup_zipped_again_on_a_mac(tmp_path, backup, folder_name):
+    archive, before = backup
+    again = tmp_path / "again.zip"
+    with zipfile.ZipFile(archive) as file, zipfile.ZipFile(again, "w") as copy:
+        for name in file.namelist():
+            copy.writestr(folder_name + name, file.read(name))
+            copy.writestr(f"__MACOSX/{folder_name}._{name}", b"metadata")
+        copy.writestr(f"{folder_name}.DS_Store", b"metadata")
+    target = tmp_path / "config"
+    assert restore_backup(again, target, "r.sqlite3", 2)[0] == 2
+    assert rows(target / "r.sqlite3") == before
 
 
 def test_only_known_columns_are_taken_from_a_backup(tmp_path, backup):
@@ -263,7 +279,13 @@ async def test_add_from_a_wrong_backup_shows_an_error(hass, tmp_path, backup):
     with uploaded(backup[0], tmp_path / "upload"):
         flow = await add(hass, 502, node_id=5, restore={"backup": UPLOAD})
     assert flow["type"] is FlowResultType.FORM
-    assert flow["errors"] == {"base": "invalid_backup"}
+    assert flow["errors"] == {"node_id": "backup_station"}
+    assert flow["description_placeholders"] == {"station": "2"}
+
+
+async def test_an_expired_upload_asks_for_the_file_again(hass):
+    flow = await add(hass, 502, restore={"backup": UPLOAD})
+    assert flow["errors"] == {"base": "backup_missing"}
 
 
 async def test_download_is_for_administrators_only(

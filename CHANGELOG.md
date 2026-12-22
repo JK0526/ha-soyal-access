@@ -2,6 +2,11 @@
 
 版本來源為 [manifest.json](custom_components/soyal_access/manifest.json)。Git Tag 使用 `v` 前綴。預發佈使用 Semantic Versioning 的 `-beta.N` 或 `-rc.N`，正式版使用不帶預發佈後綴的版本。
 
+## v0.10.0-beta.2
+
+- 修正備份檔經 Mac 解壓縮後，以外層資料夾重新壓縮便無法還原的問題。
+- 還原失敗時分別提示檔案無效、站號不同（顯示備份的站號）或上傳已失效，並提醒需重新選擇檔案。檔案無效的原因會寫入 HA 日誌。
+
 ## v0.10.0-beta.1
 
 - 重新加入 Gateway 時，自動找出先前移除整合後留下的同站號紀錄，可選擇沿用或從空白開始。舊版留下的紀錄也找得到。

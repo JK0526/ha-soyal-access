@@ -68,8 +68,10 @@
     "error": {
       "invalid_host": "請輸入有效的 IP 或主機名稱。",
       "invalid_node_id": "請輸入 1–254 的整數站號。",
-      "invalid_backup": "這不是有效的備份檔，或備份的站號與輸入的不同。",
-      "restore_failed": "無法寫入備份內容，請檢查剩餘空間後重試。"
+      "invalid_backup": "這不是本整合的備份檔，或檔案已損壞。請重新選擇下載的 .zip 檔。",
+      "restore_failed": "無法寫入備份內容，請檢查剩餘空間後重試。",
+      "backup_station": "備份是站號 {station}。請改填 {station} 或留空，再重新選擇備份檔。",
+      "backup_missing": "上傳的檔案已失效，請重新選擇備份檔。"
     },
     "abort": {
       "already_configured": "此 Gateway 已設定。",

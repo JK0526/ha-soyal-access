@@ -21,6 +21,14 @@ node --check custom_components/soyal_access/frontend/soyal-access-card.js
 
 不要對實體 Gateway 執行測試，也不要在測試中開門。
 
+提交前若已對完全相同的內容跑完上述三項並全部通過，在 commit 訊息最後一段加上紀錄：
+
+```text
+Tested: HA 2026.10.4, Python 3.14, pytest 169 passed 2 skipped, ruff, node --check
+```
+
+紀錄只對該 commit 有效。沒有實際執行、只跑部分測試，或測試後又改過檔案，都不可加上。
+
 ## 發布流程
 
 只在使用者明確要求「發布 vX.Y.Z」時執行，任何一項不符就停止並說明，不要自行修正或強制推送：
@@ -28,7 +36,9 @@ node --check custom_components/soyal_access/frontend/soyal-access-card.js
 1. `git fetch origin --tags`。工作目錄必須沒有未提交的修改，且與遠端功能分支相同。
 2. `custom_components/soyal_access/manifest.json` 的 `version` 與要求的版本相同，`CHANGELOG.md` 有該版本段落。
 3. 該 tag 與 Release 尚未存在。
-4. 執行測試。環境無法執行時，告知使用者並詢問是否繼續。
+4. 查看要發布的 commit 是否有測試紀錄：`git log -1 --format='%(trailers:key=Tested)'`。
+   - 有紀錄：不重跑測試，直接繼續，並在回報中引用該紀錄。
+   - 沒有紀錄：執行完整測試。環境無法執行時，告知使用者並詢問是否繼續。
 5. 將該版本的 CHANGELOG 段落存成暫存檔，建立 Release：
 
    ```bash

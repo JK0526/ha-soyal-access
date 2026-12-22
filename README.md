@@ -15,9 +15,12 @@
 
 ## 支援設備
 
-已在 **SOYAL AR-725E** 搭配 **EP-E300-485 Gateway**、站號 01 與 02 實機驗證。需要 Home Assistant 2026.8.0 或更新版本。
+需要 Home Assistant 2026.8.0 或更新版本。
 
-`Home Assistant → TCP Gateway → RS485 → SOYAL`
+| 控制器 | 連線方式 | TCP 埠 | 狀態 |
+| --- | --- | --- | --- |
+| RS485 型 | `Home Assistant → TCP Gateway → RS485 → SOYAL` | 依 Gateway，EP-E300-485 為 502 | AR-725E 站號 01、02 已實機驗證 |
+| 網路型 | `Home Assistant → SOYAL` | 1621 | 韌體 4.5，測試中（v0.12.0-beta.1） |
 
 每個 Gateway 只能監控一台控制器。多台控制器請各自使用獨立的 Gateway 或通訊通道。
 
@@ -29,8 +32,8 @@
 
 | 欄位 | 設定 |
 | --- | --- |
-| Gateway 主機 | Gateway 的 IP 位址或主機名稱 |
-| TCP 埠 | Gateway 的 TCP 通訊埠，預設 502 |
+| Gateway 主機 | Gateway 或網路型控制器的 IP 位址 |
+| TCP 埠 | RS485 Gateway 預設 502，網路型控制器為 **1621** |
 | 門禁控制器站號 | 不確定時留空，自動搜尋 1–16，找不到時可再搜尋 1–254 |
 
 搜尋只讀取狀態，不會開門。之後要變更設定，請使用整合的「重新設定」。切換站號前，請先確認現場並解除常開。

@@ -5,7 +5,14 @@ import contextlib
 from collections.abc import Callable, Iterable
 
 from .const import DEFAULT_TIMEOUT
-from .protocol import Frame, FrameBuffer, ProtocolError, encode
+from .protocol import (
+    NETWORK_STATUS_SIZE,
+    STATUS_SIZE,
+    Frame,
+    FrameBuffer,
+    ProtocolError,
+    encode,
+)
 
 REPLY_WAIT = 0.3
 
@@ -42,7 +49,7 @@ async def scan_stations(
                 if (
                     frame.node == 0
                     and frame.code == 3
-                    and len(frame.payload) == 5
+                    and len(frame.payload) in (STATUS_SIZE, NETWORK_STATUS_SIZE)
                     and frame.payload[0] in asked
                 ):
                     found.add(frame.payload[0])

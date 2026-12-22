@@ -4,11 +4,21 @@ import asyncio
 import logging
 from time import monotonic
 
-from .protocol import HEADER, Frame, ProtocolError, decode, encode
+from .protocol import (
+    HEADER,
+    NETWORK_STATUS_SIZE,
+    Frame,
+    ProtocolError,
+    decode,
+    encode,
+)
 
 # Payload byte 2 mirrors live I/O. The last payload byte also varies in
 # captured ACKs (Node 01: 0x74; Node 02: 0x73). Match the remaining bytes.
 _FIFO_STATUS_MASK = bytes.fromhex("FF FF 00 FF FF 00")
+# Network controllers may answer ACK/NACK without a source and with extra data.
+_NETWORK_ACKS = dict.fromkeys(range(4, 17), (4, 5))
+_NETWORK_EVENT = 33
 
 
 class NotSentError(ConnectionError):
@@ -29,6 +39,11 @@ class Transport:
             code: encode(Frame(node_id, 0x21, bytes([code])))
             for code in (0x82, 0x83, 0x84)
         }
+        # The vendor protocol names the port, 0 being the main door.
+        self._network_controls = {
+            code: encode(Frame(node_id, 0x21, bytes([code, 0])))
+            for code in (0x82, 0x83, 0x84)
+        }
         self._host = host
         self._port = port
         self._timeout = timeout
@@ -43,6 +58,9 @@ class Transport:
         self._expected = {9: (3,)}
         self._payload_masks = {}
         self.last_io = None
+        # Known after the first status reply of a session.
+        self.network_controller = None
+        self._reported = False
 
     async def start(self):
         async with self._lifecycle:
@@ -59,6 +77,7 @@ class Transport:
                 return
             self.session_id += 1
             self.tainted = False
+            self.network_controller = None
             self._writer = writer
             self._receiver = asyncio.create_task(
                 self._receive(reader, writer), name="soyal_access_tcp_rx"
@@ -78,6 +97,7 @@ class Transport:
                 if buffer[0] != HEADER or (
                     len(buffer) >= 2 and buffer[1] not in self._expected
                 ):
+                    self._report(buffer)
                     raise ProtocolError("Unexpected SOYAL response header or length")
                 if len(buffer) < 2 or len(buffer) < buffer[1] + 2:
                     continue
@@ -89,8 +109,7 @@ class Transport:
                 if (
                     frame.node != 0
                     or not valid_code
-                    or not frame.payload
-                    or frame.payload[0] != self._node_id
+                    or not self._valid_source(frame)
                     or (
                         buffer[1] in self._payload_masks
                         and not self._matches_payload_mask(
@@ -98,6 +117,7 @@ class Transport:
                         )
                     )
                 ):
+                    self._report(buffer)
                     raise ProtocolError("Unexpected SOYAL response type or source")
                 if buffer[1] == 9:
                     self.last_io = bytes(buffer)
@@ -119,11 +139,39 @@ class Transport:
             writer.close()
             self._set_disconnected()
 
+    def _valid_source(self, frame):
+        if self.network_controller and frame.code in (4, 5) and len(frame.payload) < 13:
+            return True
+        return bool(frame.payload) and frame.payload[0] == self._node_id
+
+    def _report(self, buffer):
+        """Show an unknown reply once, without card numbers or typed PINs."""
+        if not self._reported:
+            self._reported = True
+            _LOGGER.warning(
+                "Unsupported SOYAL reply from station %s (%s bytes): %s",
+                self._node_id,
+                len(buffer),
+                bytes(buffer[:19]).hex(" ").upper(),
+            )
+
     async def poll_node(self):
-        _, frame = await self._exchange(self._query, expected={9: (3,), 5: (5,)})
-        return frame if frame.code == 3 else None
+        expected = {9: (3,), 13: (3,), 5: (5,)}
+        if self.network_controller is not None:
+            del expected[9 if self.network_controller else 13]
+        _, frame = await self._exchange(self._query, expected=expected)
+        if frame.code != 3:
+            return None
+        self.network_controller = len(frame.payload) == NETWORK_STATUS_SIZE
+        return frame
 
     async def control_node(self, action):
+        if self.network_controller:
+            _, frame = await self._exchange(
+                self._network_controls[action],
+                expected=_NETWORK_ACKS | {13: (3, 4, 5)},
+            )
+            return frame.code
         _, frame = await self._exchange(
             self._controls[action], expected={9: (3,), 5: (4, 5)}
         )
@@ -131,6 +179,11 @@ class Transport:
 
     async def read_fifo_event(self):
         """Read the oldest FIFO event or a recognized empty/NACK response."""
+        if self.network_controller:
+            _, frame = await self._exchange(
+                self._fifo, expected=_NETWORK_ACKS | {_NETWORK_EVENT: range(256)}
+            )
+            return frame
         _, frame = await self._exchange(
             self._fifo,
             expected={5: (4, 5), 10: (4, 5), 29: None},
@@ -140,6 +193,9 @@ class Transport:
 
     async def delete_fifo_event(self):
         """Delete the FIFO head after its event has been committed locally."""
+        if self.network_controller:
+            _, frame = await self._exchange(self._fifo_delete, expected=_NETWORK_ACKS)
+            return frame.code
         _, frame = await self._exchange(
             self._fifo_delete,
             expected={10: (4, 5)},

@@ -10,6 +10,7 @@
           "node_id": "門禁控制器站號"
         },
         "data_description": {
+          "port": "RS485 Gateway 為 502，具網路埠的控制器為 1621。",
           "node_id": "不確定時請留空，自動搜尋 1–16。"
         },
         "sections": {

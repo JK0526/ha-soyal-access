@@ -10,6 +10,7 @@
           "node_id": "Controller station ID"
         },
         "data_description": {
+          "port": "502 for the RS485 Gateway, 1621 for a controller with its own network port.",
           "node_id": "Leave empty if unsure to search stations 1–16."
         },
         "sections": {

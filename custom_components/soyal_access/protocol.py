@@ -8,6 +8,22 @@ MIN_LENGTH = 4
 MAX_PAYLOAD = 251
 
 
+# Payload sizes of the 0x21 status reply, which tell the controllers apart.
+STATUS_SIZE = 5
+# Enterprise firmware with a network port, observed on firmware 4.5.
+NETWORK_STATUS_SIZE = 9
+
+
+def is_unlocked(payload: bytes) -> bool:
+    """Read the main door output from a validated status reply."""
+    if len(payload) == NETWORK_STATUS_SIZE:
+        # Observed 0x91 locked and 0x90 while open: the bit is active low,
+        # although the vendor document describes it the other way round.
+        return not payload[3] & 0x01
+    # Payload starts at raw offset 4 (source), so I/O offset 6 is index 2.
+    return bool(payload[2] & 0x40)
+
+
 class ProtocolError(ValueError):
     """A frame or response violates the supported wire format."""
 

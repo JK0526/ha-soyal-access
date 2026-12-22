@@ -13,10 +13,10 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_USER_NAMES, DEFAULT_NODE_ID, DEFAULT_TIMEOUT, DOMAIN
-from .fifo import parse_event
+from .fifo import is_event, parse_event
 from .fifo_storage import FifoStorage
 from .hold_open_timeout import HoldOpenTimeout
-from .protocol import ProtocolError
+from .protocol import ProtocolError, is_unlocked
 from .transport import NotSentError, Transport
 
 _LOGGER = logging.getLogger(__name__)
@@ -238,10 +238,10 @@ class Hub:
                     return
                 session = self.transport.session_id
                 frame = await self.transport.read_fifo_event()
-            if frame.code == 4:
+            if frame.code == 4 and not is_event(frame):
                 self._live_session = session
                 return
-            if frame.code == 5:
+            if frame.code == 5 and not is_event(frame):
                 _LOGGER.warning("SOYAL %s rejected FIFO read (NACK)", self.node_label)
                 return
 
@@ -311,8 +311,7 @@ class Hub:
         if valid and self.transport.connected:
             self._poll_failures = 0
             self.node_online = True
-            # Payload starts at raw offset 4 (source), so I/O offset 6 is index 2.
-            self.unlock_output = bool(frame.payload[2] & 0x40)
+            self.unlock_output = is_unlocked(frame.payload)
             self._validation_polls = min(RECOVERY_POLLS, self._validation_polls + 1)
         else:
             if not was_ready:

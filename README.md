@@ -38,6 +38,24 @@
 
 變更設定請使用整合的「重新設定」。切換站號前，請先確認現場並解除原站號的常開狀態。
 
+## 人員名稱與歷史查詢（v0.9.0-beta.1）
+
+從 v0.8.0 請直接更新，**不要刪除整合再重新加入**，否則會改用新的空白資料庫。更新前請先備份。
+
+**人員名稱**：到「設定 → 裝置與服務 → SOYAL Access Control」，按該筆 Gateway 的齒輪，在編號旁填入名稱。編號會在第一次刷卡或用密碼開門後出現。
+
+**歷史查詢**：執行動作 `soyal_access.query_history`。所有欄位都可以不填，預設查詢今天的全部紀錄。設定了多個 Gateway 時，需選擇要查詢哪一個。
+
+```yaml
+action: soyal_access.query_history
+data:
+  start_date: "2026-12-22"
+  user_address: 2
+response_variable: history
+```
+
+舊的 Helper、SQL 及自動化仍可照常使用。
+
 ## Dashboard 與歷史查詢教學
 
 原生 Dashboard、Helper、SQL 查詢自動化與安裝步驟見 [範本教學](examples/README.md)。版本資訊見 [CHANGELOG.md](CHANGELOG.md)。

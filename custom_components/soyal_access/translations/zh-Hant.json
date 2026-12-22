@@ -70,5 +70,56 @@
         "name": "常開時間上限"
       }
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "人員名稱",
+        "description": "以下是門禁紀錄中出現過的編號。留白會顯示為編號。"
+      }
+    },
+    "abort": {
+      "not_loaded": "請先載入整合，再設定人員名稱。",
+      "no_users": "還沒有刷卡或密碼開門紀錄。請先刷卡或用密碼開門一次，再回來設定。",
+      "history_unavailable": "無法讀取門禁紀錄。"
+    }
+  },
+  "services": {
+    "query_history": {
+      "name": "查詢門禁紀錄",
+      "description": "查詢單日或日期區間的門禁紀錄，由新到舊，最多 100 筆。",
+      "fields": {
+        "config_entry_id": {
+          "name": "Gateway",
+          "description": "設定了多個 Gateway 時才需要選擇。"
+        },
+        "start_date": {
+          "name": "開始日期",
+          "description": "預設為今天。"
+        },
+        "end_date": {
+          "name": "結束日期",
+          "description": "預設與開始日期相同。"
+        },
+        "user_address": {
+          "name": "人員編號",
+          "description": "留空則查詢全部紀錄。"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "choose_entry": {
+      "message": "已載入多個 Gateway，請選擇其中一個。"
+    },
+    "entry_not_loaded": {
+      "message": "Gateway 尚未設定或尚未載入。"
+    },
+    "invalid_date_range": {
+      "message": "結束日期早於開始日期。"
+    },
+    "history_unavailable": {
+      "message": "無法讀取門禁紀錄。"
+    }
   }
 }

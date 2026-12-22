@@ -2,6 +2,14 @@
 
 版本來源為 [manifest.json](custom_components/soyal_access/manifest.json)。Git Tag 使用 `v` 前綴。預發佈使用 Semantic Versioning 的 `-beta.N` 或 `-rc.N`，正式版使用不帶預發佈後綴的版本。
 
+## v0.9.0-beta.1
+
+- 新增動作 `soyal_access.query_history`：依日期、日期區間及人員編號查詢歷史，由新到舊，最多 100 筆，並回傳總筆數。不需要 SQL 整合、資料庫路徑、Helper 或自動化。
+- 新增「人員名稱」設定，列出紀錄中刷卡或密碼開門的編號。儲存後立即生效，不會重新連線。
+- 最近門禁事件的每筆 `events` 增加 `user_name`，其餘欄位不變。
+- 查詢以唯讀方式開啟既有 SQLite，資料表結構、檔案位置、實體 ID、通訊、輪詢及 FIFO 流程不變。
+- 控制器時間無效的事件，改以 HA 收到的時間歸入日期。
+
 ## v0.8.0
 
 整合 v0.8.0 beta.1 至 beta.9 的功能與修正。Node 01、Node 02 已由使用者完成實機驗收。

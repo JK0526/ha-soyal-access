@@ -120,6 +120,7 @@ async def test_history_refresh_reload_and_recorder(hass):
             "source",
             "ha_user_id",
             "ha_user_name",
+            "user_name",
         }
         assert rows[0]["source"] == "soyal"
         assert rows[0]["ha_user_id"] is None

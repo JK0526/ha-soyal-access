@@ -1,11 +1,15 @@
 """SOYAL Gateway connectivity."""
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN, PLATFORMS
 from .hub import Hub
+from .services import async_setup_services
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 _REMOVED_ENTITIES = {
     ("button", "manual_query"),
@@ -61,6 +65,12 @@ def _remove_inactive_nodes(hass, entry, hub):
             for domain, uid in device.identifiers
         ):
             devices.async_remove_device(device.id)
+
+
+async def async_setup(hass, config):
+    """Register the integration's actions."""
+    async_setup_services(hass)
+    return True
 
 
 async def async_setup_entry(hass, entry):

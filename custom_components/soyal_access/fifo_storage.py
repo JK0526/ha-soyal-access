@@ -1,8 +1,21 @@
 """SQLite history shared by SOYAL FIFO observations and accepted HA controls."""
 
 import sqlite3
+from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
+
+_EVENT_COLUMNS = """id, node_id, received_at, event_code, event_time_local, event_type,
+                          port, user_address, source, ha_user_id, ha_user_name"""
+
+
+def _event(row: sqlite3.Row) -> dict:
+    """Expose a stored row, classifying invalid PINs saved by older versions."""
+    event = dict(row)
+    event_code = event.pop("event_code")
+    if event_code == 0x01 and event["event_type"] == "unknown_event":
+        event["event_type"] = "invalid_user_pin"
+    return event
 
 
 class FifoStorage:
@@ -91,27 +104,77 @@ class FifoStorage:
                 ),
             )
 
+    def _connect_read_only(self):
+        db = sqlite3.connect(f"{self.path.resolve().as_uri()}?mode=ro", uri=True)
+        db.row_factory = sqlite3.Row
+        return db
+
+    def query_history(
+        self,
+        node_id: int,
+        start_date: str,
+        end_date: str,
+        user_address: int | None,
+        limit: int,
+        to_local: Callable[[str], str],
+    ) -> tuple[int, list[dict]]:
+        """Read the matching total and newest rows for an inclusive date range.
+
+        Events without a valid controller clock fall back to the time HA
+        received them, converted by to_local. Nothing is written.
+        """
+        if not self.path.exists():
+            return 0, []
+        where = "node_id = ? AND substr(local_time, 1, 10) BETWEEN ? AND ?"
+        params = [node_id, start_date, end_date]
+        if user_address is not None:
+            where += " AND user_address = ?"
+            params.append(user_address)
+        source = """(SELECT *, COALESCE(event_time_local, to_local(received_at))
+                     AS local_time FROM access_events)"""
+        with closing(self._connect_read_only()) as db:
+            db.create_function("to_local", 1, to_local, deterministic=True)
+            db.execute("BEGIN")
+            total = db.execute(
+                f"SELECT COUNT(*) FROM {source} WHERE {where}", params
+            ).fetchone()[0]
+            rows = db.execute(
+                f"""SELECT {_EVENT_COLUMNS}, substr(local_time, 1, 19) AS local_time
+                    FROM {source} WHERE {where}
+                    ORDER BY substr(local_time, 1, 19) DESC, id DESC LIMIT ?""",
+                (*params, limit),
+            ).fetchall()
+            return total, [_event(row) for row in rows]
+
+    def read_user_addresses(self, node_id: int) -> list[int]:
+        """List the addresses that identified a person on this node."""
+        if not self.path.exists():
+            return []
+        with closing(self._connect_read_only()) as db:
+            return [
+                row[0]
+                for row in db.execute(
+                    """SELECT DISTINCT user_address FROM access_events
+                       WHERE node_id = ? AND source = 'soyal'
+                         AND event_type IN ('card_access', 'pin_access')
+                         AND user_address BETWEEN 0 AND 65534
+                       ORDER BY user_address""",
+                    (node_id,),
+                )
+            ]
+
     def read_history(self, node_id):
         """Read a consistent count and latest rows without creating a database."""
         if not self.path.exists():
             return 0, []
-        with closing(
-            sqlite3.connect(f"{self.path.resolve().as_uri()}?mode=ro", uri=True)
-        ) as db:
-            db.row_factory = sqlite3.Row
+        with closing(self._connect_read_only()) as db:
             db.execute("BEGIN")
             count = db.execute(
                 "SELECT COUNT(*) FROM access_events WHERE node_id = ?", (node_id,)
             ).fetchone()[0]
             rows = db.execute(
-                """SELECT id, node_id, received_at, event_code, event_time_local, event_type,
-                          port, user_address, source, ha_user_id, ha_user_name
+                f"""SELECT {_EVENT_COLUMNS}
                    FROM access_events WHERE node_id = ? ORDER BY id DESC LIMIT 100""",
                 (node_id,),
             ).fetchall()
-            events = [dict(row) for row in rows]
-            for event in events:
-                event_code = event.pop("event_code")
-                if event_code == 0x01 and event["event_type"] == "unknown_event":
-                    event["event_type"] = "invalid_user_pin"
-            return count, events
+            return count, [_event(row) for row in rows]

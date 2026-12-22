@@ -53,5 +53,7 @@ class AccessEventHistory(SensorEntity):
                 _LOGGER.warning("SOYAL access history unavailable: %s", err)
                 return
             self._attr_native_value = count
-            self._attr_extra_state_attributes = {"events": events}
+            self._attr_extra_state_attributes = {
+                "events": self._hub.add_user_names(events)
+            }
             self._attr_available = True

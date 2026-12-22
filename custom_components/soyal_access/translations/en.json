@@ -70,5 +70,56 @@
         "name": "Hold Open Timeout"
       }
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "People",
+        "description": "Addresses found in the access history. Leave a name empty to show the address."
+      }
+    },
+    "abort": {
+      "not_loaded": "Load the integration first, then name people.",
+      "no_users": "No card or PIN event has been recorded yet. Open the door once with a card or PIN, then try again.",
+      "history_unavailable": "The access history cannot be read."
+    }
+  },
+  "services": {
+    "query_history": {
+      "name": "Query access history",
+      "description": "Returns the access events of a day or date range, newest first, up to 100 events.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Gateway",
+          "description": "Only needed when more than one Gateway is set up."
+        },
+        "start_date": {
+          "name": "Start date",
+          "description": "Defaults to today."
+        },
+        "end_date": {
+          "name": "End date",
+          "description": "Defaults to the start date."
+        },
+        "user_address": {
+          "name": "User address",
+          "description": "Leave empty for all events."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "choose_entry": {
+      "message": "More than one Gateway is loaded. Choose one."
+    },
+    "entry_not_loaded": {
+      "message": "The Gateway is not set up or not loaded."
+    },
+    "invalid_date_range": {
+      "message": "The end date is before the start date."
+    },
+    "history_unavailable": {
+      "message": "The access history cannot be read."
+    }
   }
 }

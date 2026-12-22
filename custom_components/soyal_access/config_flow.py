@@ -2,16 +2,27 @@
 
 import ipaddress
 import re
+import sqlite3
 
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.core import callback
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    TextSelector,
 )
 
-from .const import DEFAULT_NODE_ID, DEFAULT_PORT, DOMAIN, MAX_NODE_ID, MIN_NODE_ID
+from .const import (
+    CONF_USER_NAMES,
+    DEFAULT_NODE_ID,
+    DEFAULT_PORT,
+    DOMAIN,
+    MAX_NODE_ID,
+    MIN_NODE_ID,
+)
 
 
 def normalized_host(value: str) -> str:
@@ -47,6 +58,11 @@ def schema(defaults):
 
 class SoyalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Create or reconfigure one gateway entry."""
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry):
+        return SoyalOptionsFlow()
 
     async def async_step_user(self, user_input=None):
         return await self._configure("user", {}, user_input)
@@ -107,4 +123,54 @@ class SoyalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             step_id=step,
             data_schema=schema(defaults | (user_input or {})),
             errors=errors,
+        )
+
+
+class SoyalOptionsFlow(config_entries.OptionsFlow):
+    """Name the people found in the access history."""
+
+    async def async_step_init(self, user_input=None):
+        entry = self.config_entry
+        if entry.state is not config_entries.ConfigEntryState.LOADED:
+            return self.async_abort(reason="not_loaded")
+        hub = entry.runtime_data
+        names = hub.user_names
+        try:
+            found = await self.hass.async_add_executor_job(
+                hub.fifo_storage.read_user_addresses, hub.node_id
+            )
+        except (OSError, sqlite3.Error):
+            return self.async_abort(reason="history_unavailable")
+        addresses = sorted({*found, *names})
+        if not addresses:
+            return self.async_abort(reason="no_users")
+
+        # The addresses are only known at runtime, so the field name doubles as
+        # its label: the frontend shows it when no translation exists.
+        fields = {f"#{address}": address for address in addresses}
+        if user_input is not None:
+            for field, address in fields.items():
+                if name := user_input.get(field, "").strip():
+                    names[address] = name
+                else:
+                    names.pop(address, None)
+            options = {
+                **entry.options,
+                CONF_USER_NAMES: {str(key): names[key] for key in sorted(names)},
+            }
+            # Saved first so entities refresh with the new names, without a
+            # reload that would drop the door connection.
+            self.hass.config_entries.async_update_entry(entry, options=options)
+            async_dispatcher_send(self.hass, hub.events_signal)
+            return self.async_create_entry(data=options)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(
+                        field, description={"suggested_value": names.get(address, "")}
+                    ): TextSelector()
+                    for field, address in fields.items()
+                }
+            ),
         )

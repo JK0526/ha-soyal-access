@@ -1,0 +1,7 @@
+{
+  "services": {
+    "query_history": {
+      "service": "mdi:database-search-outline"
+    }
+  }
+}

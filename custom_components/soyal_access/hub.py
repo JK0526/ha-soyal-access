@@ -11,7 +11,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
-from .const import DEFAULT_NODE_ID, DEFAULT_TIMEOUT, DOMAIN
+from .const import CONF_USER_NAMES, DEFAULT_NODE_ID, DEFAULT_TIMEOUT, DOMAIN
 from .fifo import parse_event
 from .fifo_storage import FifoStorage
 from .hold_open_timeout import HoldOpenTimeout
@@ -73,6 +73,26 @@ class Hub:
         )
 
         self.hold_open_timeout = HoldOpenTimeout(hass, self)
+
+    @property
+    def user_names(self) -> dict[int, str]:
+        """Names by address, read live so a rename never needs a reconnect."""
+        return {
+            int(address): name
+            for address, name in self._entry.options.get(CONF_USER_NAMES, {}).items()
+        }
+
+    def add_user_names(self, events: list[dict]) -> list[dict]:
+        """Add the display name of the person behind each event, if one is known."""
+        names = self.user_names
+        for event in events:
+            if event["source"] == "ha":
+                event["user_name"] = event["ha_user_name"]
+            elif event["event_type"] in ("egress", "invalid_user_pin"):
+                event["user_name"] = None
+            else:
+                event["user_name"] = names.get(event["user_address"])
+        return events
 
     async def warn_legacy_uncertainty(self):
         exists = await self._hass.async_add_executor_job(self._legacy_path.exists)

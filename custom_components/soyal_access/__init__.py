@@ -1,15 +1,22 @@
 """SOYAL Gateway connectivity."""
 
+import logging
+import sqlite3
+from pathlib import Path
+
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from .const import DOMAIN, PLATFORMS
+from .backup import BackupView
+from .const import CONF_HISTORY_FILE, CONF_USER_NAMES, DOMAIN, PLATFORMS
 from .frontend import async_setup_card
+from .history_files import FOLDER, SUFFIX, adopt, save_details
 from .hub import Hub
 from .services import async_setup_services
 
+_LOGGER = logging.getLogger(__name__)
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 _REMOVED_ENTITIES = {
@@ -71,12 +78,35 @@ def _remove_inactive_nodes(hass, entry, hub):
 async def async_setup(hass, config):
     """Register the integration's actions and dashboard card."""
     async_setup_services(hass)
+    if "http" in hass.config.components:
+        hass.http.register_view(BackupView)
     await async_setup_card(hass)
     return True
 
 
+def _history_path(hass, entry):
+    return Path(hass.config.path(FOLDER, f"{entry.entry_id}{SUFFIX}"))
+
+
+async def _adopt_history(hass, entry):
+    """Take over the database chosen during setup, once, before it is opened."""
+    data = dict(entry.data)
+    if (name := data.pop(CONF_HISTORY_FILE, None)) is None:
+        return
+    try:
+        await hass.async_add_executor_job(
+            adopt, Path(hass.config.path(FOLDER)), name, _history_path(hass, entry)
+        )
+    except (OSError, sqlite3.Error):
+        # The door matters more. The old file is untouched and can be chosen
+        # again by adding the Gateway another time.
+        _LOGGER.exception("SOYAL history %s could not be taken over", name)
+    hass.config_entries.async_update_entry(entry, data=data)
+
+
 async def async_setup_entry(hass, entry):
     """Open one socket and expose its connection state."""
+    await _adopt_history(hass, entry)
     _remove_legacy_features(hass, entry)
     gateway_device = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
@@ -111,3 +141,16 @@ async def async_unload_entry(hass, entry):
         return False
     await entry.runtime_data.stop()
     return True
+
+
+async def async_remove_entry(hass, entry):
+    """Keep the history and its names so the Gateway can be added again."""
+    try:
+        await hass.async_add_executor_job(
+            save_details,
+            _history_path(hass, entry),
+            entry.title,
+            dict(entry.options.get(CONF_USER_NAMES, {})),
+        )
+    except OSError:
+        _LOGGER.exception("SOYAL names could not be kept, the history is unaffected")

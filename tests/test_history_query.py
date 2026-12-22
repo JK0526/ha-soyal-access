@@ -56,6 +56,13 @@ async def query(hass, **data):
     )
 
 
+async def open_names(hass, entry):
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    return await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "names"}
+    )
+
+
 async def test_query_filters_orders_and_never_writes(hass):
     await hass.config.async_set_time_zone("Asia/Taipei")
     async with loaded_entry(hass) as entry:
@@ -141,13 +148,13 @@ async def test_query_errors(hass):
 async def test_names_apply_without_reconnecting(hass):
     async with loaded_entry(hass) as entry:
         hub = entry.runtime_data
-        flow = await hass.config_entries.options.async_init(entry.entry_id)
+        flow = await open_names(hass, entry)
         assert (flow["type"], flow["reason"]) == (FlowResultType.ABORT, "no_users")
 
         save(hub.fifo_storage, "2026-12-22T08:00:00", 10)
         save(hub.fifo_storage, "2026-12-22T08:01:00", 2)
         save(hub.fifo_storage, "2026-12-22T08:02:00", 65535, "egress", code=16)
-        flow = await hass.config_entries.options.async_init(entry.entry_id)
+        flow = await open_names(hass, entry)
         assert [str(key) for key in flow["data_schema"].schema] == ["#2", "#10"]
         flow = await hass.config_entries.options.async_configure(
             flow["flow_id"], {"#2": " 小明 ", "#10": ""}
@@ -165,6 +172,6 @@ async def test_names_apply_without_reconnecting(hass):
         assert [e["user_name"] for e in events] == [None, "小明", None]
 
         # Clearing a field removes the name again.
-        flow = await hass.config_entries.options.async_init(entry.entry_id)
+        flow = await open_names(hass, entry)
         await hass.config_entries.options.async_configure(flow["flow_id"], {})
         assert entry.options == {"user_names": {}}

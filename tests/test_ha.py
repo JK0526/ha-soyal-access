@@ -84,6 +84,7 @@ async def test_config_flow_and_duplicate(hass):
             "host",
             "port",
             "node_id",
+            "restore",
         }
         assert connections.empty()
         result = await hass.config_entries.flow.async_configure(

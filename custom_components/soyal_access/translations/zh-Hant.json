@@ -11,6 +11,18 @@
         },
         "data_description": {
           "node_id": "不確定時請留空，自動搜尋 1–16。"
+        },
+        "sections": {
+          "restore": {
+            "name": "從備份還原",
+            "description": "使用本整合在其他主機下載的完整備份檔。",
+            "data": {
+              "backup": "備份檔"
+            },
+            "data_description": {
+              "backup": "站號留空時，會使用備份中的站號。"
+            }
+          }
         }
       },
       "station": {
@@ -36,6 +48,13 @@
           "user": "返回修改設定"
         }
       },
+      "history": {
+        "title": "沿用舊紀錄？",
+        "description": "找到這個站號先前移除整合後留下的紀錄。選擇的紀錄會接續使用，其他的保留不動。",
+        "data": {
+          "history": "紀錄"
+        }
+      },
       "reconfigure": {
         "title": "重新設定 Gateway",
         "description": "載入整合時建立 TCP 連線。",
@@ -48,7 +67,9 @@
     },
     "error": {
       "invalid_host": "請輸入有效的 IP 或主機名稱。",
-      "invalid_node_id": "請輸入 1–254 的整數站號。"
+      "invalid_node_id": "請輸入 1–254 的整數站號。",
+      "invalid_backup": "這不是有效的備份檔，或備份的站號與輸入的不同。",
+      "restore_failed": "無法寫入備份內容，請檢查剩餘空間後重試。"
     },
     "abort": {
       "already_configured": "此 Gateway 已設定。",
@@ -103,6 +124,13 @@
   "options": {
     "step": {
       "init": {
+        "title": "SOYAL Access Control",
+        "menu_options": {
+          "names": "人員名稱",
+          "backup": "下載完整備份"
+        }
+      },
+      "names": {
         "title": "人員名稱",
         "description": "以下是門禁紀錄中出現過的編號。留白會顯示為編號。"
       }
@@ -110,7 +138,8 @@
     "abort": {
       "not_loaded": "請先載入整合，再設定人員名稱。",
       "no_users": "還沒有刷卡或密碼開門紀錄。請先刷卡或用密碼開門一次，再回來設定。",
-      "history_unavailable": "無法讀取門禁紀錄。"
+      "history_unavailable": "無法讀取門禁紀錄。",
+      "backup_ready": "備份包含這個 Gateway 的全部門禁紀錄與人員名稱。\n\n{link}\n\n連結 10 分鐘內有效。檔案含姓名與進出時間，請妥善保存。"
     }
   },
   "services": {

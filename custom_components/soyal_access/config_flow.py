@@ -3,27 +3,42 @@
 import ipaddress
 import re
 import sqlite3
+from pathlib import Path
 
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.components.file_upload import process_uploaded_file
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.selector import (
+    FileSelector,
+    FileSelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
     SelectSelector,
     SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
 )
 
+from .backup import async_backup_link
 from .const import (
+    CONF_HISTORY_FILE,
     CONF_USER_NAMES,
     DEFAULT_NODE_ID,
     DEFAULT_PORT,
     DOMAIN,
     MAX_NODE_ID,
     MIN_NODE_ID,
+)
+from .history_files import (
+    FOLDER,
+    SUFFIX,
+    InvalidBackup,
+    find_unused,
+    restore_backup,
 )
 from .scan import scan_stations
 
@@ -44,6 +59,10 @@ def normalized_host(value: str) -> str:
         return host
 
 
+def _is_chinese(hass):
+    return hass.config.language.startswith("zh")
+
+
 def schema(defaults, *, search=False):
     """Build the Gateway form. With search, an empty station is looked up."""
     node_id = (
@@ -53,6 +72,18 @@ def schema(defaults, *, search=False):
         if search
         else vol.Required("node_id", default=defaults.get("node_id", DEFAULT_NODE_ID))
     )
+    restore = {
+        vol.Optional("restore"): section(
+            vol.Schema(
+                {
+                    vol.Optional("backup"): FileSelector(
+                        FileSelectorConfig(accept=".zip")
+                    )
+                }
+            ),
+            {"collapsed": True},
+        )
+    }
     return vol.Schema(
         {
             vol.Required("host", default=defaults.get("host", "")): str,
@@ -67,6 +98,7 @@ def schema(defaults, *, search=False):
                     mode=NumberSelectorMode.BOX,
                 )
             ),
+            **(restore if search else {}),
         }
     )
 
@@ -79,6 +111,7 @@ class SoyalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._stations = COMMON_STATIONS
         self._scan_task = None
         self._found = []
+        self._history = []
 
     @staticmethod
     @callback
@@ -136,9 +169,8 @@ class SoyalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_station(self, user_input=None):
         """Let the user confirm which door controller this is."""
         if user_input is not None:
-            return self._create(
-                {**self._gateway, "node_id": int(user_input["node_id"])}
-            )
+            self._gateway["node_id"] = int(user_input["node_id"])
+            return await self.async_step_history()
         stations = [str(station) for station in self._found]
         return self.async_show_form(
             step_id="station",
@@ -151,10 +183,81 @@ class SoyalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             ),
         )
 
-    def _create(self, data):
+    async def async_step_history(self, user_input=None):
+        """Offer the records left by a removed entry of the same station."""
+        if user_input is not None:
+            for item in self._history:
+                if item["file"] == user_input["history"]:
+                    return self._create(item["file"], item["user_names"])
+            return self._create()
+        used = {entry.entry_id for entry in self.hass.config_entries.async_entries()}
+        try:
+            self._history = await self.hass.async_add_executor_job(
+                find_unused,
+                Path(self.hass.config.path(FOLDER)),
+                used,
+                self._gateway["node_id"],
+            )
+        except OSError:
+            self._history = []
+        if not self._history:
+            return self._create()
+        chinese = _is_chinese(self.hass)
+        options = [
+            {
+                "value": item["file"],
+                "label": (
+                    f"沿用 {item['count']} 筆，最後紀錄 {item['last']}"
+                    if chinese
+                    else f"Keep {item['count']} events, last one {item['last']}"
+                )
+                + (f"，{item['title']}" if item["title"] else ""),
+            }
+            for item in self._history
+        ]
+        options.append(
+            {"value": "new", "label": "從空白開始" if chinese else "Start empty"}
+        )
+        return self.async_show_form(
+            step_id="history",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        "history", default=options[0]["value"]
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=options, mode=SelectSelectorMode.LIST
+                        )
+                    )
+                }
+            ),
+        )
+
+    async def _restore(self, file_id, node_id):
+        """Create the Gateway from a backup file. Its station needs no search."""
+        name = f"restored-{self.flow_id}{SUFFIX}"
+        folder = Path(self.hass.config.path(FOLDER))
+
+        def restore():
+            with process_uploaded_file(self.hass, file_id) as path:
+                return restore_backup(path, folder, name, node_id)
+
+        self._gateway["node_id"], names = await self.hass.async_add_executor_job(
+            restore
+        )
+        return self._create(name, names)
+
+    def _create(self, history_file=None, user_names=None):
         # Another flow may have added this Gateway while this one was searching.
         self._abort_if_unique_id_configured()
-        return self.async_create_entry(title=self.unique_id, data=data)
+        data = dict(self._gateway)
+        if history_file:
+            data[CONF_HISTORY_FILE] = history_file
+        return self.async_create_entry(
+            title=self.unique_id,
+            data=data,
+            options={CONF_USER_NAMES: user_names} if user_names else None,
+        )
 
     async def async_step_reconfigure(self, user_input=None):
         entry = self._get_reconfigure_entry()
@@ -163,6 +266,8 @@ class SoyalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def _configure(self, step, defaults, user_input):
         errors = {}
         if user_input is not None:
+            user_input = dict(user_input)
+            backup = user_input.pop("restore", {}).get("backup")
             search = step == "user" and user_input.get("node_id") is None
             data = {"node_id": defaults.get("node_id", DEFAULT_NODE_ID), **user_input}
             if search:
@@ -189,10 +294,22 @@ class SoyalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     # Checked first: never search a Gateway that is in use.
                     self._abort_if_unique_id_configured()
                     self._gateway = {"host": data["host"], "port": data["port"]}
-                    if search:
+                    if backup:
+                        try:
+                            return await self._restore(
+                                backup, None if search else data["node_id"]
+                            )
+                        except (InvalidBackup, ValueError):
+                            errors["base"] = "invalid_backup"
+                        except OSError:
+                            errors["base"] = "restore_failed"
+                    elif search:
                         self._stations = COMMON_STATIONS
                         return await self.async_step_scan()
-                    return self._create(data)
+                    else:
+                        self._gateway["node_id"] = data["node_id"]
+                        return await self.async_step_history()
+            if not errors:
                 entry = self._get_reconfigure_entry()
                 if any(
                     other.entry_id != entry.entry_id and other.unique_id == key
@@ -226,9 +343,29 @@ class SoyalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class SoyalOptionsFlow(config_entries.OptionsFlow):
-    """Name the people found in the access history."""
+    """Name people and download backups."""
 
     async def async_step_init(self, user_input=None):
+        return self.async_show_menu(step_id="init", menu_options=["names", "backup"])
+
+    async def async_step_backup(self, user_input=None):
+        """Show a download link. Closing the dialog changes nothing."""
+        entry = self.config_entry
+        if entry.state is not config_entries.ConfigEntryState.LOADED:
+            return self.async_abort(reason="not_loaded")
+        # Translations cannot hold HTML. Without a target, the frontend would
+        # treat the link as one of its own pages instead of downloading it.
+        url = async_backup_link(self.hass, entry.entry_id)
+        label = "下載備份檔" if _is_chinese(self.hass) else "Download backup"
+        return self.async_abort(
+            reason="backup_ready",
+            description_placeholders={
+                "link": f'<a href="{url}" target="_blank">{label}</a>'
+            },
+        )
+
+    async def async_step_names(self, user_input=None):
+        """Name the people found in the access history."""
         entry = self.config_entry
         if entry.state is not config_entries.ConfigEntryState.LOADED:
             return self.async_abort(reason="not_loaded")
@@ -263,7 +400,7 @@ class SoyalOptionsFlow(config_entries.OptionsFlow):
             async_dispatcher_send(self.hass, hub.events_signal)
             return self.async_create_entry(data=options)
         return self.async_show_form(
-            step_id="init",
+            step_id="names",
             data_schema=vol.Schema(
                 {
                     vol.Optional(

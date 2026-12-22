@@ -104,7 +104,7 @@ class FifoStorage:
                 ),
             )
 
-    def _connect_read_only(self):
+    def connect_read_only(self):
         db = sqlite3.connect(f"{self.path.resolve().as_uri()}?mode=ro", uri=True)
         db.row_factory = sqlite3.Row
         return db
@@ -132,7 +132,7 @@ class FifoStorage:
             params.append(user_address)
         source = """(SELECT *, COALESCE(event_time_local, to_local(received_at))
                      AS local_time FROM access_events)"""
-        with closing(self._connect_read_only()) as db:
+        with closing(self.connect_read_only()) as db:
             db.create_function("to_local", 1, to_local, deterministic=True)
             db.execute("BEGIN")
             total = db.execute(
@@ -150,7 +150,7 @@ class FifoStorage:
         """List the addresses that identified a person on this node."""
         if not self.path.exists():
             return []
-        with closing(self._connect_read_only()) as db:
+        with closing(self.connect_read_only()) as db:
             return [
                 row[0]
                 for row in db.execute(
@@ -167,7 +167,7 @@ class FifoStorage:
         """Read a consistent count and latest rows without creating a database."""
         if not self.path.exists():
             return 0, []
-        with closing(self._connect_read_only()) as db:
+        with closing(self.connect_read_only()) as db:
             db.execute("BEGIN")
             count = db.execute(
                 "SELECT COUNT(*) FROM access_events WHERE node_id = ?", (node_id,)

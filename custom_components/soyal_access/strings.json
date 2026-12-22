@@ -11,6 +11,18 @@
         },
         "data_description": {
           "node_id": "Leave empty if unsure to search stations 1–16."
+        },
+        "sections": {
+          "restore": {
+            "name": "Restore from a backup",
+            "description": "Use a backup file made by this integration on another host.",
+            "data": {
+              "backup": "Backup file"
+            },
+            "data_description": {
+              "backup": "Leave the station empty to use the one in the backup."
+            }
+          }
         }
       },
       "station": {
@@ -36,6 +48,13 @@
           "user": "Go back and change the settings"
         }
       },
+      "history": {
+        "title": "Keep previous records?",
+        "description": "Records of a removed integration were found for this station. The one you choose continues in this Gateway. The others stay untouched.",
+        "data": {
+          "history": "Records"
+        }
+      },
       "reconfigure": {
         "title": "Reconfigure gateway",
         "description": "The integration opens a TCP connection when loaded.",
@@ -48,7 +67,9 @@
     },
     "error": {
       "invalid_host": "Enter a valid IP or hostname.",
-      "invalid_node_id": "Enter an integer node ID from 1 to 254."
+      "invalid_node_id": "Enter an integer node ID from 1 to 254.",
+      "invalid_backup": "This is not a valid backup, or its station differs from the one entered.",
+      "restore_failed": "The backup could not be written. Check the free space and try again."
     },
     "abort": {
       "already_configured": "This gateway is already configured.",
@@ -103,6 +124,13 @@
   "options": {
     "step": {
       "init": {
+        "title": "SOYAL Access Control",
+        "menu_options": {
+          "names": "People",
+          "backup": "Download full backup"
+        }
+      },
+      "names": {
         "title": "People",
         "description": "Addresses found in the access history. Leave a name empty to show the address."
       }
@@ -110,7 +138,8 @@
     "abort": {
       "not_loaded": "Load the integration first, then name people.",
       "no_users": "No card or PIN event has been recorded yet. Open the door once with a card or PIN, then try again.",
-      "history_unavailable": "The access history cannot be read."
+      "history_unavailable": "The access history cannot be read.",
+      "backup_ready": "The backup contains all access records and names of this Gateway.\n\n{link}\n\nThe link works for 10 minutes. Store the file safely."
     }
   },
   "services": {

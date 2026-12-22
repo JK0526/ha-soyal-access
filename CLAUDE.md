@@ -1,6 +1,6 @@
 # SOYAL Access Control
 
-Home Assistant 自訂整合，控制真實門鎖。以繁體中文回覆使用者。
+Home Assistant 自訂整合，控制真實門鎖。以繁體中文回覆使用者。架構見 `docs/architecture.md`。
 
 ## 不可破壞
 
@@ -33,7 +33,7 @@ Tested: HA 2026.10.4, Python 3.14, pytest 169 passed 2 skipped, ruff, node --che
 
 只在使用者明確要求「發布 vX.Y.Z」時執行，任何一項不符就停止並說明，不要自行修正或強制推送：
 
-1. `git fetch origin --tags`。工作目錄必須沒有未提交的修改，且與遠端功能分支相同。
+1. `git fetch origin --tags`。工作目錄必須沒有未提交的修改，且與遠端分支相同（正式版為 `main`，預發布版為功能分支）。
 2. `custom_components/soyal_access/manifest.json` 的 `version` 與要求的版本相同，`CHANGELOG.md` 有該版本段落。
 3. 該 tag 與 Release 尚未存在。
 4. 查看要發布的 commit 是否有測試紀錄：`git log -1 --format='%(trailers:key=Tested)'`。
@@ -47,5 +47,5 @@ Tested: HA 2026.10.4, Python 3.14, pytest 169 passed 2 skipped, ruff, node --che
      --title "SOYAL Access Control vX.Y.Z" --notes-file <暫存檔> --prerelease
    ```
 
-   版本含 `-beta` 或 `-rc` 時必須加 `--prerelease`。正式版不加，且需先合併至 `main`。
+   版本含 `-beta` 或 `-rc` 時必須加 `--prerelease`。正式版改用 `--latest`，且該 commit 必須是 `origin/main` 的最新 commit。
 6. 確認 tag 指向正確的 commit，回報 Release 網址。

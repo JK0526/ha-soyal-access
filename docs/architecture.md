@@ -1,7 +1,37 @@
-# SOYAL v0.7.1 架構
+# 架構
 
-每個 Config Entry 保留一個 Hub 與一個 EP-E300-485 RAW TCP Transport。Hub 執行 Node 02 的 200 ms I/O 輪詢、斷線重連及控制排程。Transport 驗證回覆並限制同時只有一筆交易。三種門鎖控制皆由使用者觸發，逾時或斷線後不重送。
+每個 Config Entry 對應一個 Gateway 與一台控制器，擁有一個 Hub 與一條 TCP 連線。
 
-HA 狀態分開顯示 Gateway TCP、Node 02 在線及主門解鎖輸出。主門解鎖輸出來自已驗證的 I/O 回應。常開開關呈現命令狀態。
+| 檔案 | 職責 |
+| --- | --- |
+| `protocol.py`、`transport.py` | 封包編碼、回覆驗證，同時只允許一筆交易 |
+| `hub.py` | 輪詢、重連、門鎖控制、FIFO 同步及事件通知 |
+| `hold_open_timeout.py` | 常開期限、跨重啟恢復與自動解除 |
+| `fifo.py`、`fifo_storage.py` | 解析控制器事件，寫入及查詢 SQLite |
+| `history_files.py`、`backup.py` | 沿用舊紀錄、完整備份與還原 |
+| `config_flow.py`、`scan.py` | 設定流程與站號搜尋 |
+| `services.py` | 歷史查詢動作 |
+| `event.py` | 供自動化使用的即時事件 |
+| `frontend/` | 專用卡片，單一 JavaScript 檔，不需編譯 |
 
-升級時精確移除同一 Config Entry 的舊 FIFO 實體及設定。既有 SQLite 與安全紀錄保留。現場驗收流程見 [README](../README.md)。
+## 門鎖控制與輪詢
+
+目標每 200 ms 讀取一次 I/O，解鎖狀態取自已驗證的回應。輪詢優先於 FIFO。控制指令逾時或結果不明時不自動重送，連線會關閉並在重新驗證後才恢復操作。
+
+## 事件同步
+
+事件先保存至 SQLite，待下一次輪詢驗證成功，才刪除控制器上的該筆。中途失敗時，事件仍留在控制器，因此可能重複但不會遺失。
+
+連線後第一次讀到空的 FIFO 之前，事件視為離線期間的累積：照常保存，超過 2 分鐘者不通知自動化。之後的事件一律即時通知，不依賴控制器時鐘。
+
+## 資料
+
+- 紀錄：`/config/soyal_access_fifo/<Entry ID>.sqlite3`。移除整合時保留，並將人員名稱存於同名 `.json`。
+- 人員名稱：Config Entry 的 options。
+- 常開設定：HA 的 `.storage`。
+
+查詢與備份以唯讀方式開啟資料庫。沿用舊紀錄以改名完成，不覆寫既有檔案。還原只複製已知欄位到新建的資料庫。
+
+## 卡片
+
+整合啟動時自動載入，網址含檔案雜湊以避免瀏覽器使用舊版。卡片依裝置與 translation key 尋找實體，因此實體改名不受影響。卡片等待 HA 前端就緒後才登記，否則登記會遺失。載入失敗只記錄錯誤，不影響門禁。

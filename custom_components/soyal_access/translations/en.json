@@ -121,6 +121,35 @@
       "hold_open_timeout": {
         "name": "Hold Open Timeout"
       }
+    },
+    "event": {
+      "access_event": {
+        "name": "Access event",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "card_access": "Card",
+              "pin_access": "PIN",
+              "egress": "Exit button",
+              "invalid_user_pin": "Wrong PIN",
+              "unknown_event": "Other event",
+              "ha_pulse_open": "HA open once",
+              "ha_hold_open": "HA hold open",
+              "ha_release_open": "HA release",
+              "ha_hold_open_timeout": "Hold open timeout"
+            }
+          },
+          "user_name": {
+            "name": "Person"
+          },
+          "user_address": {
+            "name": "User address"
+          },
+          "event_time": {
+            "name": "Event time"
+          }
+        }
+      }
     }
   },
   "options": {

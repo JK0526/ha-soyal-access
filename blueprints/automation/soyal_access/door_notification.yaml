@@ -1,0 +1,112 @@
+blueprint:
+  name: SOYAL 門禁通知
+  description: 發生指定的門禁事件時，傳送通知到手機。HA 離線期間累積的舊紀錄不會通知。
+  domain: automation
+  author: JK0526
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/JK0526/ha-soyal-access/blob/main/blueprints/automation/soyal_access/door_notification.yaml
+  input:
+    access_event:
+      name: 門禁
+      description: 選擇名稱為「門禁事件」的實體。
+      selector:
+        entity:
+          filter:
+            - integration: soyal_access
+              domain: event
+    event_types:
+      name: 要通知的事件
+      default:
+        - invalid_user_pin
+      selector:
+        select:
+          multiple: true
+          options:
+            - {label: 密碼錯誤, value: invalid_user_pin}
+            - {label: 刷卡開門, value: card_access}
+            - {label: 密碼開門, value: pin_access}
+            - {label: 出門按鈕, value: egress}
+            - {label: HA 單次開門, value: ha_pulse_open}
+            - {label: HA 常開模式, value: ha_hold_open}
+            - {label: HA 解除常開, value: ha_release_open}
+            - {label: 常開超時解除, value: ha_hold_open_timeout}
+            - {label: 其他事件, value: unknown_event}
+    people:
+      name: 只通知這些人員
+      description: 填入人員名稱，留空代表全部。填寫後，密碼錯誤與出門按鈕因為沒有人員，不會通知。
+      default: []
+      selector:
+        text:
+          multiple: true
+    start_time:
+      name: 開始時間
+      description: 開始與結束時間相同，代表全天。
+      default: "00:00:00"
+      selector:
+        time:
+    end_time:
+      name: 結束時間
+      default: "00:00:00"
+      selector:
+        time:
+    notify_device:
+      name: 通知的手機
+      description: 需安裝 Home Assistant App 並登入。
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    extra_actions:
+      name: 其他動作（可不填）
+      description: 例如開燈。可使用變數 message、person 及 kind。
+      default: []
+      selector:
+        action:
+
+mode: queued
+max: 10
+
+variables:
+  event_types: !input event_types
+  people: !input people
+
+triggers:
+  - trigger: state
+    entity_id: !input access_event
+    not_from: unavailable
+
+conditions:
+  - condition: template
+    value_template: >-
+      {{ trigger.to_state is not none and trigger.from_state is not none
+         and trigger.to_state.state not in ['unavailable', 'unknown']
+         and trigger.to_state.state != trigger.from_state.state
+         and trigger.to_state.attributes.event_type in event_types
+         and (not people or trigger.to_state.attributes.user_name in people) }}
+  - condition: time
+    after: !input start_time
+    before: !input end_time
+
+actions:
+  - variables:
+      kind: "{{ trigger.to_state.attributes.event_type }}"
+      person: >-
+        {% set a = trigger.to_state.attributes %}
+        {% if a.user_name %}{{ a.user_name }}
+        {% elif a.user_address is not none and kind not in ['egress', 'invalid_user_pin'] %}用戶 #{{ a.user_address }}
+        {% endif %}
+      label: >-
+        {{ {'card_access': '刷卡開門', 'pin_access': '密碼開門', 'egress': '出門按鈕',
+            'invalid_user_pin': '密碼錯誤', 'ha_pulse_open': 'HA 單次開門',
+            'ha_hold_open': 'HA 常開模式', 'ha_release_open': 'HA 解除常開',
+            'ha_hold_open_timeout': '常開超時解除'}.get(kind, '其他事件') }}
+      message: >-
+        {{ label }}{{ ' · ' ~ person if person }} · {{ as_timestamp(trigger.to_state.state) | timestamp_custom('%H:%M:%S') }}
+  - domain: mobile_app
+    type: notify
+    device_id: !input notify_device
+    title: "{{ device_attr(trigger.entity_id, 'name_by_user') or '門禁通知' }}"
+    message: "{{ message }}"
+  - choose: []
+    default: !input extra_actions

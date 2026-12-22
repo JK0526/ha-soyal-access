@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import sqlite3
+from datetime import datetime, timedelta
 from hashlib import sha256
 from pathlib import Path
 
@@ -23,12 +24,15 @@ POLL_INTERVAL = 0.2
 FIFO_INTERVAL = 2.0
 RECONNECT_DELAYS = (1, 2, 4, 8, 15, 30)
 RECOVERY_POLLS = 2
+# Backlog older than this is stored but not announced as happening now.
+BACKLOG_MAX_AGE = timedelta(minutes=2)
 
 
 class Hub:
     def __init__(self, hass, entry, gateway_device_id):
         self.signal = f"{DOMAIN}_{entry.entry_id}"
         self.events_signal = f"{self.signal}_events_saved"
+        self.access_signal = f"{self.signal}_access"
         self.entry_id = entry.entry_id
         self._entry = entry
         self.node_id = entry.data.get("node_id", DEFAULT_NODE_ID)
@@ -55,6 +59,9 @@ class Hub:
         self.fifo_enabled = True
         self._fifo_delete_pending = False
         self._fifo_delete_waiting_for_poll = False
+        # The session whose FIFO has been seen empty: later events are live.
+        self._live_session = None
+        self._last_announced = None
         self.stopping = False
         self.node_online = False
         self.unlock_output = None
@@ -229,8 +236,10 @@ class Hub:
             async with self._transaction:
                 if self.busy or not self.can_query:
                     return
+                session = self.transport.session_id
                 frame = await self.transport.read_fifo_event()
             if frame.code == 4:
+                self._live_session = session
                 return
             if frame.code == 5:
                 _LOGGER.warning("SOYAL %s rejected FIFO read (NACK)", self.node_label)
@@ -245,8 +254,30 @@ class Hub:
             # Commit first, then wait for a verified 0x21 poll before 0x37.
             self._fifo_delete_pending = True
             self._fifo_delete_waiting_for_poll = True
+            self._announce(event, live=self._live_session == session)
         except (OSError, ProtocolError, sqlite3.Error, TimeoutError) as err:
             _LOGGER.warning("SOYAL %s FIFO read/save failed: %s", self.node_label, err)
+
+    def _announce(self, event, *, live):
+        """Tell automations about a saved event, unless it is old or repeated.
+
+        The controller clock is only trusted for events that waited while HA was
+        away, so a wrong clock can never silence events as they happen.
+        """
+        if event["raw_frame_hex"] == self._last_announced:
+            return  # read again because its deletion was not confirmed
+        self._last_announced = event["raw_frame_hex"]
+        if not live:
+            if event["event_time_local"] is None:
+                return
+            happened = datetime.fromisoformat(event["event_time_local"]).replace(
+                tzinfo=dt_util.get_default_time_zone()
+            )
+            if abs(dt_util.now() - happened) > BACKLOG_MAX_AGE:
+                return
+        async_dispatcher_send(
+            self._hass, self.access_signal, {**event, "source": "soyal"}
+        )
 
     async def _delete_fifo_event(self):
         async with self._transaction:
@@ -267,6 +298,10 @@ class Hub:
         self._fifo_delete_waiting_for_poll = False
         if code == 5:
             _LOGGER.warning("SOYAL %s rejected FIFO delete (NACK)", self.node_label)
+        else:
+            # Deleted, so an identical next frame is a new event, for example
+            # when the controller clock has stopped.
+            self._last_announced = None
 
     def _record_poll(self, frame):
         valid = frame is not None
@@ -411,6 +446,17 @@ class Hub:
                     ha_user_id, ha_user_name = user_id, user.name
             except (HomeAssistantError, OSError) as err:
                 _LOGGER.warning("SOYAL HA operation user lookup failed: %s", err)
+        async_dispatcher_send(
+            self._hass,
+            self.access_signal,
+            {
+                "event_type": event_type,
+                "source": "ha",
+                "ha_user_name": ha_user_name,
+                "user_address": -1,
+                "event_time_local": dt_util.as_local(succeeded_at).isoformat(),
+            },
+        )
         try:
             await self._hass.async_add_executor_job(
                 self.fifo_storage.save_ha_event,

@@ -121,6 +121,35 @@
       "hold_open_timeout": {
         "name": "常開時間上限"
       }
+    },
+    "event": {
+      "access_event": {
+        "name": "門禁事件",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "card_access": "刷卡開門",
+              "pin_access": "密碼開門",
+              "egress": "出門按鈕",
+              "invalid_user_pin": "密碼錯誤",
+              "unknown_event": "其他事件",
+              "ha_pulse_open": "HA 單次開門",
+              "ha_hold_open": "HA 常開模式",
+              "ha_release_open": "HA 解除常開",
+              "ha_hold_open_timeout": "常開超時解除"
+            }
+          },
+          "user_name": {
+            "name": "人員"
+          },
+          "user_address": {
+            "name": "人員編號"
+          },
+          "event_time": {
+            "name": "事件時間"
+          }
+        }
+      }
     }
   },
   "options": {

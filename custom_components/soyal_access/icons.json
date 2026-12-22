@@ -1,4 +1,11 @@
 {
+  "entity": {
+    "event": {
+      "access_event": {
+        "default": "mdi:door-open"
+      }
+    }
+  },
   "services": {
     "query_history": {
       "service": "mdi:database-search-outline"

@@ -1,7 +1,7 @@
 """Integration constants."""
 
 DOMAIN = "soyal_access"
-PLATFORMS = ("binary_sensor", "button", "switch", "sensor", "number")
+PLATFORMS = ("binary_sensor", "button", "switch", "sensor", "number", "event")
 DEFAULT_PORT = 502
 DEFAULT_TIMEOUT = 2.0
 DEFAULT_NODE_ID = 2

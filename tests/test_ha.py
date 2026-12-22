@@ -516,7 +516,7 @@ async def test_node_change_requires_safe_release_and_keeps_station_store(hass):
                     if item.unique_id.startswith(f"{entry.entry_id}:5:")
                 ]
             )
-            == 7
+            == 8
         )
         history = registry.async_get_entity_id(
             "sensor", DOMAIN, f"{entry.entry_id}:5:access_event_history"

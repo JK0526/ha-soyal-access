@@ -59,6 +59,25 @@
 
 更新前請先備份，並直接更新，不需要刪除整合。舊的 Dashboard、Helper、SQL 及自動化仍可使用，確認新卡片正常後再自行移除。
 
+## 門禁通知（v0.11.0-beta.1）
+
+1. 匯入藍圖：[在 Home Assistant 匯入「SOYAL 門禁通知」](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FJK0526%2Fha-soyal-access%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsoyal_access%2Fdoor_notification.yaml)。
+2. 選擇門禁、要通知的事件與手機後儲存。人員與時段可以不填。
+
+通知通常在事件發生後數秒內送出。每支手機建立一個自動化。
+
+自行撰寫自動化時，觸發條件選擇「門禁事件」實體，事件類型如下。屬性 `user_name`、`user_address` 為人員名稱與編號，沒有人員時為空值。
+
+| 類型 | 事件 |
+| --- | --- |
+| `card_access`、`pin_access`、`egress` | 刷卡、密碼、出門按鈕 |
+| `invalid_user_pin` | 密碼錯誤 |
+| `ha_pulse_open`、`ha_hold_open`、`ha_release_open` | HA 單次開門、常開、解除常開 |
+| `ha_hold_open_timeout` | 常開超時解除 |
+| `unknown_event` | 其他事件 |
+
+請勿將通知作為唯一的保全措施。HA 停機、網路或手機推播中斷時不會通知。
+
 ## 備份與換主機（v0.10.0-beta.1）
 
 - **重新加入整合**：移除整合不會刪除門禁紀錄。用相同站號重新加入時，會詢問是否沿用舊紀錄。

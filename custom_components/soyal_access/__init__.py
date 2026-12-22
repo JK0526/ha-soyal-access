@@ -6,6 +6,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN, PLATFORMS
+from .frontend import async_setup_card
 from .hub import Hub
 from .services import async_setup_services
 
@@ -68,8 +69,9 @@ def _remove_inactive_nodes(hass, entry, hub):
 
 
 async def async_setup(hass, config):
-    """Register the integration's actions."""
+    """Register the integration's actions and dashboard card."""
     async_setup_services(hass)
+    await async_setup_card(hass)
     return True
 
 

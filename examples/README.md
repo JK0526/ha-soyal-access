@@ -1,5 +1,7 @@
 # Dashboard 與門禁歷史查詢
 
+> v0.9.0 起請改用內建的「SOYAL 門禁」卡片，見 [專案說明](../README.md)。以下為 v0.8.0 的舊做法，僅供既有使用者參考。
+
 範本適用於 SOYAL Access Control **v0.8.0** 與 **Home Assistant 2026.8.0 或更新版本**。使用 HA 原生 Sections、Heading、Tile、Button 與 Markdown，桌面最多三欄，手機依畫面寬度排列。
 
 ## Step 1 · 完成 SOYAL 整合安裝

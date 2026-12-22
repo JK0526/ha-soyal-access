@@ -91,7 +91,9 @@ async def test_config_flow_and_duplicate(hass):
         )
         assert result["errors"] == {"host": "invalid_host"}
         data = {"host": "127.0.0.1", "port": port}
-        result = await hass.config_entries.flow.async_configure(result["flow_id"], data)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {**data, "node_id": 2}
+        )
         assert result["type"] == FlowResultType.CREATE_ENTRY
         await hass.async_block_till_done()
         entry = result["result"]
@@ -100,6 +102,12 @@ async def test_config_flow_and_duplicate(hass):
         duplicate = await form()
         duplicate = await hass.config_entries.flow.async_configure(
             duplicate["flow_id"], {**data, "node_id": 5}
+        )
+        assert duplicate["reason"] == "already_configured"
+        # A search must not disturb a Gateway that is already in use either.
+        duplicate = await form()
+        duplicate = await hass.config_entries.flow.async_configure(
+            duplicate["flow_id"], data
         )
         assert duplicate["reason"] == "already_configured"
         assert connections.empty()

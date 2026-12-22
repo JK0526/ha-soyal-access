@@ -3,11 +3,37 @@
     "step": {
       "user": {
         "title": "新增 Gateway",
-        "description": "載入整合時建立 TCP 連線。",
+        "description": "填入 Gateway 位址。站號留空會自動搜尋，搜尋只讀取狀態，不會開門。",
         "data": {
           "host": "Gateway 主機",
           "port": "TCP 埠",
           "node_id": "門禁控制器站號"
+        },
+        "data_description": {
+          "node_id": "不確定時請留空，自動搜尋 1–16。"
+        }
+      },
+      "station": {
+        "title": "選擇控制器",
+        "description": "以下站號有回應。每個 Gateway 只能監控一台控制器。",
+        "data": {
+          "node_id": "門禁控制器站號"
+        }
+      },
+      "not_found": {
+        "title": "找不到控制器",
+        "description": "Gateway 可以連線，但沒有站號回應。請確認控制器電源、RS485 接線與通訊速率。",
+        "menu_options": {
+          "scan_all": "搜尋全部站號 1–254（約 80 秒）",
+          "user": "返回，手動輸入站號"
+        }
+      },
+      "cannot_connect": {
+        "title": "無法連線至 Gateway",
+        "description": "請確認 Gateway 的 IP、TCP 埠與電源，並確認沒有其他程式正在使用它。",
+        "menu_options": {
+          "scan": "重試",
+          "user": "返回修改設定"
         }
       },
       "reconfigure": {
@@ -29,6 +55,9 @@
       "reconfigure_successful": "已更新 Gateway 設定。",
       "node_change_unavailable": "請先載入整合並確認原站號的常開狀態，再變更站號。",
       "node_change_hold_open": "目前有控制交易或尚未安全結束的常開工作階段。請先確認現場並成功解除常開，再變更站號。"
+    },
+    "progress": {
+      "scan": "正在搜尋控制器，站號 {first}–{last}。搜尋過程不會開門。"
     }
   },
   "entity": {

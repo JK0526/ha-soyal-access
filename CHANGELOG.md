@@ -2,6 +2,13 @@
 
 版本來源為 [manifest.json](custom_components/soyal_access/manifest.json)。Git Tag 使用 `v` 前綴。預發佈使用 Semantic Versioning 的 `-beta.N` 或 `-rc.N`，正式版使用不帶預發佈後綴的版本。
 
+## v0.9.0-beta.3
+
+- 新增 Gateway 時，站號可以留空自動搜尋 1–16，找不到時可再搜尋 1–254，也可以手動輸入。
+- 搜尋只送出讀取狀態的指令，不會開門。只在新增時執行，已設定的 Gateway 不會被搜尋。
+- 無法連線或沒有站號回應時，分別提示檢查項目並可重試。
+- 既有設定、重新設定、通訊、輪詢、FIFO、資料庫及卡片不變。
+
 ## v0.9.0-beta.2
 
 - 新增「SOYAL 門禁」專用卡片，安裝後自動出現在「新增卡片」清單，不需要貼 YAML、取代實體 ID 或加入 Dashboard 資源。

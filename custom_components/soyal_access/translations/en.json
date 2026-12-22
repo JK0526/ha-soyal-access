@@ -2,12 +2,38 @@
   "config": {
     "step": {
       "user": {
-        "title": "Add gateway",
-        "description": "The integration opens a TCP connection when loaded.",
+        "title": "Add Gateway",
+        "description": "Enter the Gateway address. Leave the station empty to search for it. The search only reads status and never opens a door.",
         "data": {
           "host": "Gateway host",
           "port": "TCP port",
-          "node_id": "Node ID"
+          "node_id": "Controller station ID"
+        },
+        "data_description": {
+          "node_id": "Leave empty if unsure to search stations 1–16."
+        }
+      },
+      "station": {
+        "title": "Choose the controller",
+        "description": "These stations answered. Each Gateway monitors one controller.",
+        "data": {
+          "node_id": "Controller station ID"
+        }
+      },
+      "not_found": {
+        "title": "No controller found",
+        "description": "The Gateway is reachable but no station answered. Check the controller power, RS485 wiring and baud rate.",
+        "menu_options": {
+          "scan_all": "Search all stations 1–254 (about 80 seconds)",
+          "user": "Go back and enter the station"
+        }
+      },
+      "cannot_connect": {
+        "title": "Cannot connect to the Gateway",
+        "description": "Check the Gateway IP, TCP port and power, and that no other program is using it.",
+        "menu_options": {
+          "scan": "Retry",
+          "user": "Go back and change the settings"
         }
       },
       "reconfigure": {
@@ -29,6 +55,9 @@
       "reconfigure_successful": "Gateway configuration updated.",
       "node_change_unavailable": "Load the integration and confirm the current node’s hold-open state before changing the node ID.",
       "node_change_hold_open": "A control operation or unresolved hold-open session exists. Check the door and successfully release hold-open before changing the node ID."
+    },
+    "progress": {
+      "scan": "Searching for controllers, stations {first}–{last}. No door will open."
     }
   },
   "entity": {

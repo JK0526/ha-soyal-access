@@ -114,4 +114,4 @@ response_variable: history
 
 ## License
 
-本儲存庫目前未附授權檔。
+本專案採用 [MIT](LICENSE) 授權。
